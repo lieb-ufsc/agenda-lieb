@@ -57,6 +57,9 @@ td .btn,.mini{padding:6px 10px!important;min-height:36px!important;font-size:13p
 .row label{flex:0 1 220px}
 .msg{font-size:14px;margin-top:8px}
 .msg.ok{color:var(--ok)}.msg.err{color:var(--bad)}
+/* Quadro informativo do cadastro */
+.info-cad{background:var(--acc2);border-color:#b9ddd5}
+.info-cad ul{margin:0;padding-left:20px;font-size:14px;display:flex;flex-direction:column;gap:6px}
 details.ajuda{background:#fff;border:1px solid var(--line);border-radius:10px;padding:4px 14px;margin:0 0 14px}
 details.ajuda summary{cursor:pointer;font-weight:600;color:var(--acc);padding:8px 0}
 details.ajuda ul{margin:0 0 10px;padding-left:20px;font-size:14px}
@@ -267,6 +270,16 @@ dialog dd{margin:0}
 <section id="usuarios" role="tabpanel" hidden>
   <h2>Usuários do LIEB</h2>
   <p class="muted">Cadastro único, usado por esta agenda e pelo site da Sala de Biorreatores. Cada pessoa tem um <b>usuário</b> único, as salas a que tem acesso e os treinamentos feitos. O responsável de cada sala cadastra as pessoas da sua sala e marca os treinamentos delas.</p>
+  <div class="card info-cad">
+    <h3 style="margin:0 0 8px">Por que fazer o cadastro</h3>
+    <ul>
+      <li><b>Para reservar equipamentos.</b> Biorreatores, shakers e autoclaves só podem ser reservados por quem tem cadastro e o treinamento do equipamento marcado.</li>
+      <li><b>Para a sua segurança.</b> O responsável sabe quem tem acesso a cada sala, quais treinamentos cada pessoa fez e quem avisar numa emergência (contato e tipo sanguíneo).</li>
+      <li><b>Para identificar você sem confusão.</b> O seu usuário (ex.: <code>fernando.c</code>) é único e aparece nas reservas, nas etiquetas da geladeira e dos reagentes, nos registros de uso e na escala de limpeza, mesmo que haja pessoas com o mesmo nome.</li>
+      <li><b>Para ficar registrado.</b> Seu vínculo, curso, salas e treinamentos ficam guardados com as datas de cada mudança.</li>
+    </ul>
+    <p class="muted" style="margin:8px 0 0">E-mail, telefone, data de nascimento, contato de emergência e tipo sanguíneo só aparecem para o responsável da sua sala.</p>
+  </div>
   <details class="ajuda no-print" id="pedirBox">
     <summary>Ainda não tem cadastro? Peça aqui</summary>
     <p class="muted" style="margin-top:0">Preencha seus dados. O usuário é sugerido pelo seu nome e você pode mudar. O responsável da sala confere, confirma os treinamentos que você já fez e entrega a você o código pessoal provisório.</p>
