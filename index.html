@@ -117,7 +117,9 @@ fieldset legend{font-size:13px;font-weight:600;padding:0 4px}
 .aviso.ok{background:var(--okbg);color:var(--ok);border:1px solid #b5dcc1}
 .aviso b{display:block}
 
-dialog{border:0;border-radius:12px;padding:0;width:min(520px,94vw);box-shadow:0 20px 50px rgba(0,0,0,.3)}
+dialog{border:0;border-radius:12px;padding:0;width:min(520px,94vw);}
+#infoDlg{width:min(720px,94vw)}
+dialog{box-shadow:0 20px 50px rgba(0,0,0,.3)}
 dialog::backdrop{background:rgba(13,43,51,.55)}
 dialog .dc{padding:18px}
 dialog dl{margin:0;font-size:14px;display:grid;grid-template-columns:120px 1fr;gap:6px 12px}
@@ -298,6 +300,8 @@ dialog dd{margin:0}
         <label>Nome completo<input name="nome" required></label>
         <label>Usuário (gerado pelo nome)<input name="usuario" required pattern="[a-z0-9._\-]{3,30}" autocapitalize="none" title="Letras minúsculas sem acento, números, ponto, hífen ou sublinhado (3 a 30)"></label>
         <label>Vínculo<select name="vinculo"><option>IC</option><option>Mestrado</option><option>Doutorado</option><option>Pós-doutorado</option><option>Técnico</option><option>Professor</option><option>Visitante</option><option>Outro</option></select></label>
+        <label>Curso<input name="curso" list="dlCursos" placeholder="Ex.: Engenharia de Alimentos"></label>
+        <label>Data de nascimento<input type="date" name="nascimento" max="9999-12-31" data-maxhoje></label>
         <label>Orientador / responsável<input name="orientador"></label>
         <label class="full">Projeto<input name="projeto"></label>
         <label>E-mail<input type="email" name="email"></label>
@@ -318,6 +322,7 @@ dialog dd{margin:0}
 
 <datalist id="dlUsuarios"></datalist>
 <datalist id="dlEscala"></datalist>
+<datalist id="dlCursos"></datalist>
 <dialog id="codDlg" aria-labelledby="codTit"><div class="dc">
   <h3 id="codTit" style="margin:0 0 6px">Escolha seu código pessoal</h3>
   <p class="muted" style="margin:0 0 12px" id="codTxt"></p>
@@ -371,7 +376,7 @@ function msg(form, texto, ok){ const m = $(".msg", form); m.textContent = texto;
 function mostrarErro(t){ const b = $("#erroGeral"); b.textContent = t; b.hidden = !t; }
 
 /* ===================== DADOS ===================== */
-let D = {equipamentos:[], treinamentos:[], tarefas:[], salaEscala:"EST", salas:[], usuarios:[], reservas:[], trocas:[], registros:[], escala:{ordem:[], inicio:"", tamanho:3}};
+let D = {equipamentos:[], treinamentos:[], tarefas:[], salaEscala:"EST", salas:[], usuarios:[], reservas:[], trocas:[], registros:[], escala:{ordem:[], inicio:"", tamanho:3}, historico:[]};
 let ESCOPO = null, PIN = "";
 const DEMO = !API_URL;
 const TODAS = "AUTOS";
@@ -719,6 +724,8 @@ function grupoSemana(w){
   });
   return get(w);
 }
+// No rodízio salvo, mas sem acesso ou desmarcado da escala: o responsável precisa ajustar a ordem.
+const foraDaEscala = u => { const x = acharUsuario(u); return !x || x.escala !== "sim"; };
 const temTroca = w => D.trocas.some(t => t.semanaA === w || t.semanaB === w);
 const regsDaSemana = (w, tarefa) => D.registros.filter(r => r.semana === w && r.tarefa === tarefa).sort((a,b) => b.data.localeCompare(a.data));
 const pessoa = u => u ? `${esc(nomeDe(u) || u)} <span class="muted">(${esc(u)})</span>` : `<span class="muted">—</span>`;
@@ -740,7 +747,7 @@ function cartaoEscala(){
     <div class="topo">
       <div>
         ${ROT_ESC}
-        <ul class="grupo">${g.map(u => `<li><b>${esc(nomeDe(u) || u)}</b> <span class="muted">${esc(u)}</span></li>`).join("")}</ul>
+        <ul class="grupo">${g.map(u => `<li><b>${esc(nomeDe(u) || u)}</b> <span class="muted">${esc(u)}</span>${foraDaEscala(u) ? ` <span class="pill bad">sem acesso ou fora da escala</span>` : ""}</li>`).join("")}</ul>
         <div class="muted">Semana de ${fmtSemana(w)}${temTroca(w) ? ` · <span class="pill limp">troca</span>` : ""}</div>
       </div>
       <div class="tarefas">${tarefas}</div>
@@ -858,7 +865,9 @@ function renderCfgEscala(){
   const lista = ORDEM_EDIT.filter(x => x.on).map(x => x.u), t = Math.max(1, Math.min(TAM_EDIT, lista.length || 1));
   const semanas = lista.length ? [0,1,2,3,4,5].map(k => `<li>Semana ${k + 1}: ${Array.from({length:t}, (_, i) => esc(lista[(k * t + i) % lista.length])).join(", ")}</li>`).join("") : "";
   const aviso = lista.length && lista.length % t ? `<p class="aviso warn" style="margin:8px 0"><b>${lista.length} pessoas não dá ${t} por semana em grupos fixos.</b>A lista continua do começo, então os grupos vão se misturando de uma semana para outra. Para grupos sempre iguais, use um múltiplo de ${t}.</p>` : "";
-  box.innerHTML = `<div class="card"><p class="muted" style="margin-top:0">${atual}</p>
+  const fora = D.escala.ordem.filter(foraDaEscala);
+  const avisoFora = fora.length ? `<p class="aviso bad" style="margin:0 0 12px"><b>O rodízio salvo tem ${fora.length === 1 ? "uma pessoa" : fora.length + " pessoas"} sem acesso ou fora da escala: ${fora.map(esc).join(", ")}.</b>Ajuste a ordem abaixo e clique em Salvar ordem. Até lá, ${fora.length === 1 ? "ela continua" : "elas continuam"} aparecendo nos grupos.</p>` : "";
+  box.innerHTML = `<div class="card">${avisoFora}<p class="muted" style="margin-top:0">${atual}</p>
     ${ORDEM_EDIT.length ? `<ol class="ordem">${ORDEM_EDIT.map((x, i) => `<li class="${x.on ? "on" : ""}"><label class="chk" style="flex:1"><input type="checkbox" data-oon="${i}"${x.on ? " checked" : ""}><span class="n">${x.on ? ORDEM_EDIT.slice(0, i + 1).filter(y => y.on).length + "º" : ""}</span><span>${pessoa(x.u)}</span></label>
       <button class="btn sec mini" type="button" data-omov="${i}" data-d="-1" aria-label="Subir"${i === 0 ? " disabled" : ""}>↑</button><button class="btn sec mini" type="button" data-omov="${i}" data-d="1" aria-label="Descer"${i === ORDEM_EDIT.length - 1 ? " disabled" : ""}>↓</button></li>`).join("")}</ol>`
       : `<p class="msg err">Ninguém marcado na escala. Use "Pôr na escala" na aba Usuários e salas.</p>`}
@@ -897,19 +906,21 @@ function renderUsuarios(){
   const verPriv = lista.some(u => "email" in u);
   const podeEscala = ESCOPO && (ESCOPO.admin || ESCOPO.sala === D.salaEscala);
   const editar = lista.some(podeEditar) || podeEscala;
-  $("#tUsu").innerHTML = `<tr><th>Usuário</th><th>Nome</th><th>Vínculo</th><th>Salas</th><th>Orientador / projeto</th><th>Treinamentos</th><th>Período</th>${verPriv ? "<th>Contato e emergência</th>" : ""}${editar ? "<th></th>" : ""}</tr>` +
-    (lista.map(u => `<tr><td><b>${esc(u.usuario)}</b>${u.escala === "sim" ? `<br><span class="pill limp">Escala de limpeza</span>` : ""}${ESCOPO ? `<br>${u.codigo === "definido" ? `<span class="pill ok">Código definido</span>` : u.codigo === "provisorio" ? `<span class="pill warn">Código provisório</span>` : `<span class="pill bad">Sem código</span>`}` : ""}</td><td>${esc(u.nome)}${ativo(u) ? "" : ` <span class="pill na">Sem acesso</span>`}</td><td>${esc(u.vinculo)}</td>` +
+  $("#tUsu").innerHTML = `<tr><th>Usuário</th><th>Nome</th><th>Vínculo / curso</th><th>Salas</th><th>Orientador / projeto</th><th>Treinamentos</th><th>Período</th>${verPriv ? "<th>Dados pessoais</th>" : ""}${editar ? "<th></th>" : ""}</tr>` +
+    (lista.map(u => `<tr><td><b>${esc(u.usuario)}</b>${u.escala === "sim" ? `<br><span class="pill limp">Escala de limpeza</span>` : ""}${ESCOPO ? `<br>${u.codigo === "definido" ? `<span class="pill ok">Código definido</span>` : u.codigo === "provisorio" ? `<span class="pill warn">Código provisório</span>` : `<span class="pill bad">Sem código</span>`}` : ""}</td><td>${esc(u.nome)}${ativo(u) ? "" : ` <span class="pill na">Sem acesso</span>`}</td><td>${esc(u.vinculo)}${u.curso ? `<br><span class="muted">${esc(u.curso)}</span>` : ""}</td>` +
       `<td>${listar(u.salas).map(s => esc(s)).join(", ") || `<span class="muted">—</span>`}</td><td>${esc(u.orientador)}${u.projeto ? `<br><span class="muted">${esc(u.projeto)}</span>` : ""}</td><td>${esc(u.treinamentos)}</td>` +
       `<td>${fmtData(u.inicio)}${u.fim ? " a " + fmtData(u.fim) : ""}</td>` +
-      (verPriv ? `<td>${"email" in u ? `${esc(u.email)}${u.telefone ? "<br>" + esc(u.telefone) : ""}${u.emergencia ? `<br><span class="muted">Emergência: ${esc(u.emergencia)}</span>` : ""}${u.tipoSanguineo ? `<br><span class="muted">Tipo sanguíneo: ${esc(u.tipoSanguineo)}</span>` : ""}` : ""}</td>` : "") +
-      (editar ? `<td style="white-space:nowrap">${podeEditar(u) ? `<button class="btn sec" type="button" data-uedit="${esc(u.id)}">Editar</button> <button class="btn sec" type="button" data-ucod="${esc(u.id)}">Novo código</button>` : ""}${podeEscala && !podeEditar(u) ? `<button class="btn sec" type="button" data-uesc="${esc(u.id)}">${u.escala === "sim" ? "Tirar da escala" : "Pôr na escala"}</button>` : ""}${ESCOPO.admin ? ` <button class="btn sec" type="button" data-udel="${esc(u.id)}">Excluir</button>` : ""}</td>` : "") + `</tr>`).join("")
+      (verPriv ? `<td>${"email" in u ? `${esc(u.email)}${u.telefone ? "<br>" + esc(u.telefone) : ""}${u.emergencia ? `<br><span class="muted">Emergência: ${esc(u.emergencia)}</span>` : ""}${u.tipoSanguineo ? `<br><span class="muted">Tipo sanguíneo: ${esc(u.tipoSanguineo)}</span>` : ""}${u.nascimento ? `<br><span class="muted">Nascimento: ${fmtData(u.nascimento)}</span>` : ""}` : ""}</td>` : "") +
+      (editar ? `<td style="white-space:nowrap">${podeEditar(u) ? `<button class="btn sec" type="button" data-uedit="${esc(u.id)}">Editar</button> <button class="btn sec" type="button" data-uhist="${esc(u.usuario)}">Histórico</button> <button class="btn sec" type="button" data-ucod="${esc(u.id)}">Novo código</button>` : ""}${podeEscala && !podeEditar(u) ? `<button class="btn sec" type="button" data-uesc="${esc(u.id)}">${u.escala === "sim" ? "Tirar da escala" : "Pôr na escala"}</button>` : ""}${ESCOPO.admin ? ` <button class="btn sec" type="button" data-udel="${esc(u.id)}">Excluir</button>` : ""}</td>` : "") + `</tr>`).join("")
       || `<tr><td colspan="9" class="muted">Nenhuma pessoa encontrada.</td></tr>`);
 
   $("#dlUsuarios").innerHTML = D.usuarios.filter(u => u.usuario && ativo(u)).map(u => `<option value="${esc(u.usuario)}">${esc(u.nome)}</option>`).join("");
+  $("#dlCursos").innerHTML = [...new Set(D.usuarios.map(u => u.curso).filter(Boolean))].sort().map(c => `<option value="${esc(c)}">`).join("");
   $("#dlEscala").innerHTML = D.usuarios.filter(u => u.escala === "sim" && ativo(u)).map(u => `<option value="${esc(u.usuario)}">${esc(u.nome)}</option>`).join("");
 
   // Formulário
   $("#usuEdit").hidden = !ESCOPO;
+  $$("[data-maxhoje]").forEach(i => i.max = hoje());
   if (!ESCOPO) return;
   const f = $("#fUsu"), marcadas = $$("input[name=salas]:checked", f).map(c => c.value), treinos = $$("input[name=trein]:checked", f).map(c => c.value);
   $("#chkSalas").innerHTML = D.salas.map(s => { const pode = ESCOPO.admin || s.id === ESCOPO.sala;
@@ -946,14 +957,31 @@ function gerarUsuario(nome, idAtual){
     dados.escala = f.escala.checked ? "sim" : "";
     dados.usuario = String(dados.usuario || "").trim().toLowerCase();
     if (D.usuarios.some(u => u.usuario === dados.usuario && u.id !== dados.id)){ msg(f, `O usuário "${dados.usuario}" já existe. Escolha outro.`, false); return; }
+    // Fim do acesso novo: avisa antes quais reservas serão canceladas ou encerradas.
+    const antes = D.usuarios.find(u => u.id === dados.id);
+    const fimNovo = dados.fim && (!antes || String(antes.fim || "").slice(0,10) !== dados.fim);
+    if (fimNovo){
+      const limite = somarDias(dados.fim, 1) + "T00:00", quem = antes ? antes.usuario : dados.usuario;
+      const afetadas = D.reservas.filter(r => r.usuario === quem && r.status !== "Cancelada" && r.fim > limite);
+      if (afetadas.length && !confirm(`${quem} tem ${afetadas.length} reserva${afetadas.length > 1 ? "s" : ""} depois de ${fmtData(dados.fim)}. Ao salvar, as que começam depois serão canceladas e as que estiverem em andamento terminam no fim desse dia. Continuar?`)) return;
+    }
     b.disabled = true;
-    try { const j = await store.send({action:"salvarUsuario", dados}); f.reset(); await carregar(); msg(f, `${j.usuario || dados.usuario} salvo.`, true); if (j.codigo) mostrarCodigo(j.usuario, j.codigo); }
+    try {
+      const j = await store.send({action:"salvarUsuario", dados}); f.reset(); await carregar();
+      const quem = j.usuario || dados.usuario;
+      let t = `${quem} salvo.`;
+      if (j.reservasEncerradas) t += ` ${j.reservasEncerradas} reserva${j.reservasEncerradas > 1 ? "s" : ""} cancelada${j.reservasEncerradas > 1 ? "s ou encerradas" : " ou encerrada"}.`;
+      if (fimNovo && D.escala.ordem.includes(quem)) t += ` ${quem} está no rodízio da escala de limpeza: avise o responsável da Sala de Esterilização para ajustar a ordem.`;
+      msg(f, t, true);
+      if (j.codigo) mostrarCodigo(j.usuario, j.codigo);
+    }
     catch(e){ msg(f, "Erro: " + e.message, false); }
     b.disabled = false;
   });
 })();
 $("#tUsu").addEventListener("click", async ev => {
-  const ed = ev.target.closest("[data-uedit]"), del = ev.target.closest("[data-udel]"), ue = ev.target.closest("[data-uesc]"), uc = ev.target.closest("[data-ucod]");
+  const ed = ev.target.closest("[data-uedit]"), del = ev.target.closest("[data-udel]"), ue = ev.target.closest("[data-uesc]"), uc = ev.target.closest("[data-ucod]"), uh = ev.target.closest("[data-uhist]");
+  if (uh) abrirHistorico(uh.dataset.uhist);
   if (uc){
     const u = D.usuarios.find(x => x.id === uc.dataset.ucod);
     if (!confirm(`Gerar um código provisório para ${u.usuario}? O código atual dele deixa de valer.`)) return;
@@ -967,7 +995,7 @@ $("#tUsu").addEventListener("click", async ev => {
   }
   if (ed){
     const u = D.usuarios.find(x => x.id === ed.dataset.uedit), f = $("#fUsu");
-    ["id","nome","usuario","vinculo","orientador","projeto","email","telefone","emergencia","tipoSanguineo","inicio","fim"].forEach(k => f[k].value = u[k] ? String(u[k]).slice(0, k === "inicio" || k === "fim" ? 10 : undefined) : "");
+    ["id","nome","usuario","vinculo","curso","nascimento","orientador","projeto","email","telefone","emergencia","tipoSanguineo","inicio","fim"].forEach(k => f[k].value = u[k] ? String(u[k]).slice(0, ["inicio","fim","nascimento"].includes(k) ? 10 : undefined) : "");
     if (!f.vinculo.value) f.vinculo.value = "IC";
     $$("input[name=salas]", f).forEach(c => c.checked = listar(u.salas).includes(c.value));
     $$("input[name=trein]", f).forEach(c => c.checked = listar(u.treinamentos).includes(c.value));
@@ -982,6 +1010,35 @@ $("#tUsu").addEventListener("click", async ev => {
   }
 });
 
+/* ===================== HISTÓRICO DO CADASTRO ===================== */
+const ROT_CAMPO = {nome:"Nome", vinculo:"Vínculo", curso:"Curso", orientador:"Orientador", projeto:"Projeto", salas:"Salas", treinamentos:"Treinamentos", escala:"Escala de limpeza", inicio:"Início", fim:"Fim do acesso"};
+function abrirHistorico(usuario){
+  const hs = (D.historico || []).filter(h => h.usuario === usuario).sort((a,b) => String(a.criadoEm).localeCompare(String(b.criadoEm)));
+  const campo = c => c.replace(" (cadastro)", "");
+  const valor = (c, v) => !v ? "—" : ["inicio","fim"].includes(c) ? fmtData(v) : c === "escala" ? (v === "sim" ? "na escala" : "fora") : esc(v);
+  const mudanca = h => {
+    const c = campo(h.campo);
+    if (c === "treinamentos" || c === "salas"){
+      const a = listar(h.antes), d = listar(h.depois), mais = d.filter(x => !a.includes(x)), menos = a.filter(x => !d.includes(x));
+      return [...mais.map(x => `<span class="pill ok">+ ${esc(x)}</span>`), ...menos.map(x => `<span class="pill bad">− ${esc(x)}</span>`)].join(" ") || "—";
+    }
+    return h.campo.endsWith("(cadastro)") ? valor(c, h.depois) : `${valor(c, h.antes)} → <b>${valor(c, h.depois)}</b>`;
+  };
+  // Trajetória: vínculo e curso ao longo do tempo
+  const traj = hs.filter(h => ["vinculo","curso"].includes(campo(h.campo)));
+  const etapas = [];
+  traj.forEach(h => {
+    const dt = new Date(h.criadoEm), data = isNaN(dt) ? h.criadoEm.slice(0,10) : `${dt.getFullYear()}-${p2(dt.getMonth()+1)}-${p2(dt.getDate())}`, ult = etapas[etapas.length - 1];
+    const nova = {...(ult || {vinculo:"", curso:""}), [campo(h.campo)]: h.depois, desde: data};
+    if (ult && ult.desde === data) etapas[etapas.length - 1] = nova; else etapas.push(nova);
+  });
+  const trajTxt = etapas.length ? etapas.map((e, i) => `<li><b>${esc(e.vinculo || "—")}</b>${e.curso ? " · " + esc(e.curso) : ""} <span class="muted">${i < etapas.length - 1 ? `${fmtData(e.desde)} a ${fmtData(etapas[i+1].desde)}` : `desde ${fmtData(e.desde)}`}</span></li>`).join("") : "";
+  $("#infoTit").textContent = `Histórico de ${usuario}`;
+  $("#infoCorpo").innerHTML = (trajTxt ? `<h4 style="margin:0 0 6px">Trajetória</h4><ul style="margin:0 0 14px;padding-left:20px;font-size:14px">${trajTxt}</ul>` : "") +
+    (hs.length ? `<div class="scroll" style="max-height:50vh"><table><tr><th>Data</th><th>O quê</th><th>Mudança</th><th>Por</th></tr>${hs.slice().reverse().map(h => `<tr><td style="white-space:nowrap">${fmtCriado(h.criadoEm)}</td><td>${esc(ROT_CAMPO[campo(h.campo)] || campo(h.campo))}${h.campo.endsWith("(cadastro)") ? ` <span class="pill na">cadastro</span>` : ""}</td><td>${mudanca(h)}</td><td class="muted">${esc(h.alteradoPor)}</td></tr>`).join("")}</table></div>`
+      : `<p class="muted">Nenhuma alteração registrada ainda.</p>`);
+  $("#infoDlg").showModal();
+}
 /* ===================== SENHA DO RESPONSÁVEL ===================== */
 function montarPinRows(){
   $$("[data-pin]").forEach(d => {
@@ -1014,7 +1071,7 @@ function renderTudo(){
 /* ===================== MODO DEMONSTRAÇÃO ===================== */
 // Só roda com API_URL vazio. Imita o servidor de forma simplificada, com dados de exemplo.
 const demo = {
-  chave: "agenda_lieb_demo_v3",
+  chave: "agenda_lieb_demo_v4",
   ler(){
     let s = null; try { s = JSON.parse(localStorage.getItem(this.chave)); } catch(e){}
     if (!s){ s = this.exemplo(); this.gravar(s); }
@@ -1068,8 +1125,8 @@ const demo = {
     return JSON.parse(JSON.stringify({ok:true, escopo:ESCOPO, equipamentos:this.EQUIP,
       treinamentos:["Reator","Biorreator","Shakers","Autoclaves (Sala de Esterilização)","Fluxo laminar","Centrífugas","Micropipetas","Balança analítica (sala ANA)","pHmetro","Microscópio","Destilador (Sala de Esterilização)"],
       tarefas:["Limpeza feita","Bombonas de água destilada cheias"], salaEscala:"EST",
-      salas:s.salas, usuarios: s.usuarios.map(u => { const c = {...u, codigo: !u.codigoDemo ? "" : u.prov === "sim" ? "provisorio" : "definido"}; delete c.codigoDemo; delete c.prov; if (!ESCOPO) ["email","telefone","emergencia","tipoSanguineo"].forEach(k => delete c[k]); return c; }),
-      reservas:s.reservas, trocas:s.trocas.filter(t => t.status !== "Cancelada"), registros:s.registros, escala:s.escala}));
+      salas:s.salas, usuarios: s.usuarios.map(u => { const c = {...u, codigo: !u.codigoDemo ? "" : u.prov === "sim" ? "provisorio" : "definido"}; delete c.codigoDemo; delete c.prov; if (!ESCOPO) ["email","telefone","emergencia","tipoSanguineo","nascimento"].forEach(k => delete c[k]); return c; }),
+      reservas:s.reservas, trocas:s.trocas.filter(t => t.status !== "Cancelada"), registros:s.registros, escala:s.escala, historico: ESCOPO ? (s.historico || []) : []}));
   },
   entrar(pin){ return pin === "1234" ? {ok:true, admin:true, sala:""} : pin === "2222" ? {ok:true, admin:false, sala:"EST"} : pin === "3333" ? {ok:true, admin:false, sala:"REA"} : {ok:false}; },
   send(b){
@@ -1100,13 +1157,18 @@ const demo = {
       (r.grupo ? s.reservas.filter(x => x.grupo === r.grupo) : [r]).forEach(x => { if (x.inicio < a){ x.fim = a; x.canceladoPor = (b.usuario || "responsável") + " (encerrou antes)"; } else { x.status = "Cancelada"; x.canceladoPor = b.usuario || "responsável"; } x.canceladoEm = c; });
       return fim();
     }
+    const por = ESCOPO && !ESCOPO.admin ? "responsável " + ESCOPO.sala : "responsável geral";
+    const hist = (usuario, antes, depois, novo) => { s.historico = s.historico || [];
+      ["nome","vinculo","curso","orientador","projeto","salas","treinamentos","escala","inicio","fim"].forEach(k => { if (String(antes[k] || "") !== String(depois[k] || "") && !(novo && !depois[k])) s.historico.push({id:id(), criadoEm:c, usuario, campo: novo ? k + " (cadastro)" : k, antes:String(antes[k] || ""), depois:String(depois[k] || ""), alteradoPor:por}); }); };
     if (b.action === "salvarUsuario"){
       const d = {...b.dados, atualizadoEm:c}, i = s.usuarios.findIndex(u => u.id === d.id);
-      if (i >= 0){ s.usuarios[i] = {...s.usuarios[i], ...d}; return fim({ok:true, usuario:d.usuario}); }
-      const cd = gerar(); s.usuarios.push({...d, id:id(), criadoEm:c, codigoDemo:cd, prov:"sim"});
+      let n = 0;
+      const encerrar = (usuario, f) => { const lim = somarDias(f, 1) + "T00:00"; s.reservas.forEach(r => { if (r.usuario !== usuario || r.status === "Cancelada" || r.fim <= lim) return; if (r.inicio >= lim){ r.status = "Cancelada"; r.canceladoPor = "fim do acesso (" + por + ")"; } else { r.fim = lim; r.canceladoPor = "encerrada no fim do acesso (" + por + ")"; } n++; }); };
+      if (i >= 0){ const antes = s.usuarios[i]; s.usuarios[i] = {...antes, ...d}; hist(antes.usuario, antes, s.usuarios[i], false); if (d.fim && d.fim !== antes.fim) encerrar(antes.usuario, d.fim); return fim({ok:true, usuario:antes.usuario, reservasEncerradas:n}); }
+      const cd = gerar(); s.usuarios.push({...d, id:id(), criadoEm:c, codigoDemo:cd, prov:"sim"}); hist(d.usuario, {}, d, true);
       return fim({ok:true, usuario:d.usuario, codigo:cd});
     }
-    if (b.action === "marcarEscala"){ s.usuarios.find(u => u.id === b.id).escala = b.escala; return fim(); }
+    if (b.action === "marcarEscala"){ const u = s.usuarios.find(u => u.id === b.id), antes = {...u}; u.escala = b.escala; hist(u.usuario, antes, u, false); return fim(); }
     if (b.action === "excluirUsuario"){ s.usuarios = s.usuarios.filter(u => u.id !== b.id); return fim(); }
     if (b.action === "salvarEscala"){ s.escala = {ordem:b.ordem, inicio:b.inicio, tamanho:b.tamanho}; return fim(); }
     if (b.action === "trocar"){ s.trocas.push({id:id(), criadoEm:c, semanaA:b.semanaA, usuarioA:b.usuarioA, semanaB:b.semanaB, usuarioB:b.usuarioB, registradoPor: ESCOPO && !ESCOPO.admin ? "responsável " + ESCOPO.sala : "responsável geral", obs:b.obs || "", status:"Ativa", canceladoPor:""}); return fim(); }
