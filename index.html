@@ -9,15 +9,24 @@
 *{box-sizing:border-box}
 [hidden]{display:none!important}
 body{margin:0;font-family:system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;color:var(--ink);background:var(--bg);line-height:1.45}
-header{background:#0d2b33;color:#fff;padding:18px 20px 0}
+header{background:#2a1d4e;color:#fff;padding:18px 20px 0}
 header h1{margin:0;font-size:22px}
-header p{margin:4px 0 12px;color:#b9cdd2;font-size:14px}
-header p a{color:#cfe0e3}
+header p{margin:4px 0 12px;color:#cbc1e6;font-size:14px}
+header p a{color:#e4ddf7}
 .htop{display:flex;justify-content:space-between;align-items:flex-end;gap:16px}
 .htop svg{flex:none;width:190px;height:auto;margin-bottom:6px}
 @media (max-width:560px){.htop svg{width:110px}}
+/* Vapor da autoclave: sobe, ondula e some. Parado para quem pede menos movimento. */
+.vapor path{transform-box:fill-box;transform-origin:50% 100%;opacity:0}
+@media (prefers-reduced-motion:no-preference){
+ .vapor path{animation:vapor 3s ease-out infinite}
+ .vapor path:nth-child(2){animation-delay:-1s}
+ .vapor path:nth-child(3){animation-delay:-2s}
+}
+@media (prefers-reduced-motion:reduce){.vapor path{opacity:.6}}
+@keyframes vapor{0%{transform:translateY(6px) scaleX(.8);opacity:0}25%{opacity:.95}55%{transform:translateY(-4px) scaleX(-1)}100%{transform:translateY(-14px) scaleX(1.1);opacity:0}}
 nav{display:flex;gap:4px;overflow-x:auto;scrollbar-width:none}
-nav button{flex:none;border:0;background:transparent;color:#cfe0e3;padding:10px 14px;font-size:15px;border-radius:8px 8px 0 0;cursor:pointer;min-height:44px}
+nav button{flex:none;border:0;background:transparent;color:#ddd5f3;padding:10px 14px;font-size:15px;border-radius:8px 8px 0 0;cursor:pointer;min-height:44px}
 nav button[aria-selected="true"]{background:var(--bg);color:var(--ink);font-weight:600}
 main{max-width:1150px;margin:0 auto;padding:20px 16px 60px}
 section[hidden]{display:none}
@@ -128,22 +137,22 @@ dialog dd{margin:0}
    <h1>Agenda de equipamentos</h1>
    <p>Laboratório LIEB · UFSC · <a href="https://lieb-ufsc.github.io/sala-rea/">Sala de Biorreatores (REA)</a> · <a href="https://lieb-ufsc.github.io/descarte-lieb/">Descarte de resíduos</a></p>
   </div>
-  <svg viewBox="0 0 190 110" aria-hidden="true" fill="none" stroke-linecap="round" stroke-linejoin="round">
+  <svg viewBox="0 -14 190 124" aria-hidden="true" fill="none" stroke-linecap="round" stroke-linejoin="round">
    <!-- calendário -->
-   <rect x="4" y="16" width="92" height="88" rx="7" fill="#16404a" stroke="#7fb8b0" stroke-width="2"/>
-   <path d="M4 38 H96" stroke="#7fb8b0" stroke-width="2"/>
-   <line x1="26" y1="8" x2="26" y2="24" stroke="#cfe0e3" stroke-width="3"/><line x1="74" y1="8" x2="74" y2="24" stroke="#cfe0e3" stroke-width="3"/>
+   <rect x="4" y="16" width="92" height="88" rx="7" fill="#3b2d68" stroke="#b9a6e6" stroke-width="2"/>
+   <path d="M4 38 H96" stroke="#b9a6e6" stroke-width="2"/>
+   <line x1="26" y1="8" x2="26" y2="24" stroke="#e4ddf7" stroke-width="3"/><line x1="74" y1="8" x2="74" y2="24" stroke="#e4ddf7" stroke-width="3"/>
    <rect x="14" y="48" width="38" height="10" rx="3" fill="#5fd3b8"/>
    <rect x="44" y="64" width="44" height="10" rx="3" fill="#5fd3b8"/>
    <rect x="14" y="80" width="20" height="10" rx="3" fill="#b79be0"/>
    <rect x="58" y="80" width="30" height="10" rx="3" fill="#5fd3b8" opacity=".6"/>
    <!-- autoclave -->
-   <rect x="112" y="30" width="72" height="74" rx="8" fill="#16404a" stroke="#cfe0e3" stroke-width="2"/>
-   <circle cx="148" cy="67" r="22" fill="#0d2b33" stroke="#cfe0e3" stroke-width="2.5"/>
-   <circle cx="148" cy="67" r="13" stroke="#7fb8b0" stroke-width="1.5"/>
+   <rect x="112" y="30" width="72" height="74" rx="8" fill="#3b2d68" stroke="#e4ddf7" stroke-width="2"/>
+   <circle cx="148" cy="67" r="22" fill="#211640" stroke="#e4ddf7" stroke-width="2.5"/>
+   <circle cx="148" cy="67" r="13" stroke="#b9a6e6" stroke-width="1.5"/>
    <path d="M148 67 L156 60" stroke="#f2c94c" stroke-width="2"/>
    <circle cx="124" cy="40" r="3" fill="#5fd3b8"/><circle cx="134" cy="40" r="3" fill="#f2c94c"/>
-   <path d="M140 24 C 136 16, 144 12, 140 4 M156 24 C 152 16, 160 12, 156 4" stroke="#cfe0e3" stroke-width="1.5" opacity=".7"/>
+   <g class="vapor" stroke="#ffffff" stroke-width="3"><path d="M136 26 C 129 18, 143 10, 136 0"/><path d="M148 26 C 141 18, 155 10, 148 0"/><path d="M160 26 C 153 18, 167 10, 160 0"/></g>
   </svg>
  </div>
  <nav role="tablist" aria-label="Seções">
