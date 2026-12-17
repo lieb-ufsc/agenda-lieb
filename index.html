@@ -269,9 +269,10 @@ dialog dd{margin:0}
   <p class="muted">Cadastro único, usado por esta agenda e pelo site da Sala de Biorreatores. Cada pessoa tem um <b>usuário</b> único, as salas a que tem acesso e os treinamentos feitos. O responsável de cada sala cadastra as pessoas da sua sala e marca os treinamentos delas.</p>
   <details class="ajuda no-print" id="pedirBox">
     <summary>Ainda não tem cadastro? Peça aqui</summary>
-    <p class="muted" style="margin-top:0">Preencha seus dados. O responsável da sala confere, marca os treinamentos que você já fez e entrega a você o código pessoal provisório.</p>
+    <p class="muted" style="margin-top:0">Preencha seus dados. O usuário é sugerido pelo seu nome e você pode mudar. O responsável da sala confere, confirma os treinamentos que você já fez e entrega a você o código pessoal provisório.</p>
     <form id="fPedido" class="grid" style="margin-bottom:12px">
       <label>Nome completo<input name="nome" required></label>
+      <label>Usuário (pode editar)<input name="usuario" required pattern="[a-z0-9._\-]{3,30}" autocapitalize="none" title="Letras minúsculas sem acento, números, ponto, hífen ou sublinhado (3 a 30)"></label>
       <label>Vínculo<select name="vinculo"><option>IC</option><option>Mestrado</option><option>Doutorado</option><option>Pós-doutorado</option><option>Técnico</option><option>Professor</option><option>Visitante</option><option>Outro</option></select></label>
       <label>Curso<input name="curso" list="dlCursos" placeholder="Ex.: Engenharia de Alimentos"></label>
       <label>Data de nascimento<input type="date" name="nascimento" data-maxhoje></label>
@@ -280,9 +281,10 @@ dialog dd{margin:0}
       <label>Telefone<input type="tel" name="telefone"></label>
       <label class="full">Projeto<input name="projeto"></label>
       <fieldset class="full"><legend>Salas a que precisa de acesso</legend><div class="chks" id="chkPedSalas"></div></fieldset>
+      <fieldset class="full"><legend>Treinamentos que já fez (o responsável confirma)</legend><div class="chks" id="chkPedTrein"></div></fieldset>
       <label>Contato de emergência (nome e telefone)<input name="emergencia" placeholder="Ex.: Maria (mãe) — 48 99999-0000"></label>
       <label>Tipo sanguíneo<select name="tipoSanguineo"><option value="">Não informado</option><option>A+</option><option>A−</option><option>B+</option><option>B−</option><option>AB+</option><option>AB−</option><option>O+</option><option>O−</option></select></label>
-      <label class="full">Treinamentos que já fez e observações<input name="obs" placeholder="Ex.: fiz o treinamento de autoclave com a técnica em 2025"></label>
+      <label class="full">Observações<input name="obs" placeholder="Ex.: fiz o treinamento de autoclave com a técnica, em 2025"></label>
       <div class="full"><button class="btn" type="submit">Enviar pedido</button><div class="msg" aria-live="polite"></div></div>
     </form>
   </details>
@@ -942,6 +944,8 @@ function renderUsuarios(){
   // Pedido de cadastro (público)
   const ps = $$("input[name=psalas]:checked").map(c => c.value);
   $("#chkPedSalas").innerHTML = D.salas.map(x => `<label class="chk"><input type="checkbox" name="psalas" value="${esc(x.id)}"${ps.includes(x.id) ? " checked" : ""}>${esc(x.nome)}</label>`).join("");
+  const pt = $$("input[name=ptrein]:checked").map(c => c.value);
+  $("#chkPedTrein").innerHTML = D.treinamentos.map(t => `<label class="chk"><input type="checkbox" name="ptrein" value="${esc(t)}"${pt.includes(t) ? " checked" : ""}>${esc(t)}</label>`).join("");
   renderPedidos();
 
   // Formulário
@@ -965,9 +969,9 @@ function renderPedidos(){
   if (!ESCOPO || !pend.length){ $("#pedidosBox").innerHTML = ""; return; }
   $("#pedidosBox").innerHTML = `<h3>Pedidos de cadastro <span class="pill warn">${pend.length} pendente${pend.length > 1 ? "s" : ""}</span></h3>
     <p class="muted">Aprovar abre o formulário já preenchido: confira, marque os treinamentos e salve. ${ESCOPO.admin ? "" : "Você só dá acesso à sua sala; se a pessoa pediu outras salas, o responsável de cada uma acrescenta depois."}</p>
-    <div class="card scroll"><table><tr><th>Pedido em</th><th>Nome</th><th>Vínculo / curso</th><th>Salas pedidas</th><th>Orientador / projeto</th><th>Contato</th><th>Observações</th><th></th></tr>` +
-    pend.map(p => `<tr><td>${fmtCriado(p.criadoEm)}</td><td><b>${esc(p.nome)}</b></td><td>${esc(p.vinculo)}${p.curso ? `<br><span class="muted">${esc(p.curso)}</span>` : ""}</td><td>${listar(p.salas).map(esc).join(", ")}</td>` +
-      `<td>${esc(p.orientador)}${p.projeto ? `<br><span class="muted">${esc(p.projeto)}</span>` : ""}</td><td>${esc(p.email)}${p.telefone ? "<br>" + esc(p.telefone) : ""}</td><td>${esc(p.obs)}</td>` +
+    <div class="card scroll"><table><tr><th>Pedido em</th><th>Nome / usuário</th><th>Vínculo / curso</th><th>Salas pedidas</th><th>Orientador / projeto</th><th>Contato</th><th>Treinamentos que diz ter / observações</th><th></th></tr>` +
+    pend.map(p => `<tr><td>${fmtCriado(p.criadoEm)}</td><td><b>${esc(p.nome)}</b>${p.usuario ? `<br><span class="muted">${esc(p.usuario)}</span>` : ""}</td><td>${esc(p.vinculo)}${p.curso ? `<br><span class="muted">${esc(p.curso)}</span>` : ""}</td><td>${listar(p.salas).map(esc).join(", ")}</td>` +
+      `<td>${esc(p.orientador)}${p.projeto ? `<br><span class="muted">${esc(p.projeto)}</span>` : ""}</td><td>${esc(p.email)}${p.telefone ? "<br>" + esc(p.telefone) : ""}</td><td>${esc(p.treinamentos)}${p.obs ? `<br><span class="muted">${esc(p.obs)}</span>` : ""}</td>` +
       `<td style="white-space:nowrap"><button class="btn" type="button" data-paprova="${esc(p.id)}">Aprovar</button> <button class="btn sec" type="button" data-precusa="${esc(p.id)}">Recusar</button></td></tr>`).join("") + `</table></div>`;
 }
 $("#pedidosBox").addEventListener("click", async ev => {
@@ -977,10 +981,11 @@ $("#pedidosBox").addEventListener("click", async ev => {
     f.reset(); await new Promise(r => setTimeout(r, 0));
     ["nome","vinculo","curso","nascimento","orientador","projeto","email","telefone","emergencia","tipoSanguineo"].forEach(k => f[k].value = p[k] || "");
     if (!f.vinculo.value) f.vinculo.value = "IC";
-    f.usuario.value = gerarUsuario(p.nome, ""); delete f.usuario.dataset.manual;
+    f.usuario.value = p.usuario || gerarUsuario(p.nome, ""); f.usuario.dataset.manual = "1";
     $$("input[name=salas]", f).forEach(c => c.checked = !c.disabled && listar(p.salas).includes(c.value));
+    $$("input[name=trein]", f).forEach(c => c.checked = listar(p.treinamentos).includes(c.value));
     f.dataset.pedido = p.id;
-    msg(f, `Cadastrando a partir do pedido de ${p.nome}. Observações: ${p.obs || "nenhuma"}. Marque os treinamentos e salve.`, true);
+    msg(f, `Cadastrando a partir do pedido de ${p.nome}. Os treinamentos marcados são os que a pessoa disse ter feito: desmarque o que não confirmar e salve.${p.obs ? " Observações: " + p.obs : ""}`, true);
     f.scrollIntoView({behavior:"smooth"});
   }
   if (rc){
@@ -989,13 +994,18 @@ $("#pedidosBox").addEventListener("click", async ev => {
     try { await store.send({action:"recusarPedido", id:p.id}); await carregar(); } catch(e){ alert("Erro: " + e.message); }
   }
 });
+$("#fPedido").nome.addEventListener("input", ev => { const f = $("#fPedido"); if (!f.usuario.dataset.manual) f.usuario.value = gerarUsuario(ev.target.value, ""); });
+$("#fPedido").usuario.addEventListener("input", ev => { ev.target.dataset.manual = "1"; });
 $("#fPedido").addEventListener("submit", async ev => {
   ev.preventDefault(); const f = ev.target, b = $("button[type=submit]", f);
-  const dados = Object.fromEntries([...new FormData(f)].filter(([k]) => k !== "psalas"));
+  const dados = Object.fromEntries([...new FormData(f)].filter(([k]) => !["psalas","ptrein"].includes(k)));
   dados.salas = $$("input[name=psalas]:checked", f).map(c => c.value).join("; ");
+  dados.treinamentos = $$("input[name=ptrein]:checked", f).map(c => c.value).join("; ");
+  dados.usuario = String(dados.usuario || "").trim().toLowerCase();
+  if (D.usuarios.some(u => u.usuario === dados.usuario)) return msg(f, `O usuário "${dados.usuario}" já existe. Escolha outro.`, false);
   if (!dados.salas) return msg(f, "Escolha pelo menos uma sala.", false);
   b.disabled = true;
-  try { await store.send({action:"pedirCadastro", dados}); f.reset(); msg(f, "Pedido enviado. O responsável da sala vai conferir e entregar a você o código pessoal.", true); }
+  try { await store.send({action:"pedirCadastro", dados}); f.reset(); delete f.usuario.dataset.manual; msg(f, `Pedido enviado com o usuário ${dados.usuario}. O responsável da sala vai conferir e entregar a você o código pessoal.`, true); }
   catch(e){ msg(f, "Erro: " + e.message, false); }
   b.disabled = false;
 });
@@ -1137,7 +1147,7 @@ function renderTudo(){
 /* ===================== MODO DEMONSTRAÇÃO ===================== */
 // Só roda com API_URL vazio. Imita o servidor de forma simplificada, com dados de exemplo.
 const demo = {
-  chave: "agenda_lieb_demo_v5",
+  chave: "agenda_lieb_demo_v6",
   ler(){
     let s = null; try { s = JSON.parse(localStorage.getItem(this.chave)); } catch(e){}
     if (!s){ s = this.exemplo(); this.gravar(s); }
@@ -1174,7 +1184,7 @@ const demo = {
       trocas:[{id:id(), criadoEm:c, semanaA:somarDias(w,14), usuarioA:"diego.f", semanaB:somarDias(w,21), usuarioB:"gabi.t", registradoPor:"diego.f", obs:"Congresso", status:"Ativa", canceladoPor:""}],
       registros:[{id:id(), criadoEm:c, semana:somarDias(w,-7), tarefa:"Limpeza feita", data:somarDias(w,-5), usuario:"eva.l", obs:""},{id:id(), criadoEm:c, semana:somarDias(w,-7), tarefa:"Bombonas de água destilada cheias", data:somarDias(w,-4), usuario:"eva.l", obs:""}],
       escala:{ordem:["carla.r","diego.f","eva.l","fabio.g","gabi.t","hugo.n"], inicio:w, tamanho:3},
-      pedidos:[{id:id(), criadoEm:c, status:"Pendente", nome:"Júlia Andrade Ramos", vinculo:"IC", curso:"Engenharia de Alimentos", nascimento:"2004-05-12", orientador:"Prof. Exemplo", projeto:"Projeto de exemplo", email:"julia@exemplo.br", telefone:"48 99999-0000", salas:"REA; EST", emergencia:"", tipoSanguineo:"", obs:"Fiz o treinamento de shakers", resolvidoPor:"", resolvidoEm:"", usuario:""}]
+      pedidos:[{id:id(), criadoEm:c, status:"Pendente", nome:"Júlia Andrade Ramos", vinculo:"IC", curso:"Engenharia de Alimentos", nascimento:"2004-05-12", orientador:"Prof. Exemplo", projeto:"Projeto de exemplo", email:"julia@exemplo.br", telefone:"48 99999-0000", salas:"REA; EST", emergencia:"", tipoSanguineo:"", obs:"", treinamentos:"Shakers", resolvidoPor:"", resolvidoEm:"", usuario:"julia.r"}]
     };
   },
   EQUIP: [
@@ -1237,7 +1247,7 @@ const demo = {
       if (b.pedidoId){ const pd = (s.pedidos || []).find(x => x.id === b.pedidoId); if (pd) Object.assign(pd, {status:"Aprovado", resolvidoPor:por, resolvidoEm:c, usuario:d.usuario}); }
       return fim({ok:true, usuario:d.usuario, codigo:cd});
     }
-    if (b.action === "pedirCadastro"){ s.pedidos = s.pedidos || []; s.pedidos.push({...b.dados, id:id(), criadoEm:c, status:"Pendente", resolvidoPor:"", resolvidoEm:"", usuario:""}); return fim(); }
+    if (b.action === "pedirCadastro"){ s.pedidos = s.pedidos || []; if (s.pedidos.some(p => p.status === "Pendente" && p.usuario === b.dados.usuario)) return {ok:false, erro:"O usuário " + b.dados.usuario + " já existe ou já foi pedido. Escolha outro."}; s.pedidos.push({...b.dados, id:id(), criadoEm:c, status:"Pendente", resolvidoPor:"", resolvidoEm:""}); return fim(); }
     if (b.action === "recusarPedido"){ Object.assign(s.pedidos.find(p => p.id === b.id), {status:"Recusado", resolvidoPor:por, resolvidoEm:c}); return fim(); }
     if (b.action === "marcarEscala"){ const u = s.usuarios.find(u => u.id === b.id), antes = {...u}; u.escala = b.escala; hist(u.usuario, antes, u, false); return fim(); }
     if (b.action === "excluirUsuario"){ s.usuarios = s.usuarios.filter(u => u.id !== b.id); return fim(); }
