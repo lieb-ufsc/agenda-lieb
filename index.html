@@ -216,28 +216,11 @@ dialog dd{margin:0}
 <!-- ============ ESCALA ============ -->
 <section id="escala" role="tabpanel" hidden>
   <h2>Escala — Limpeza de autoclaves e destilador</h2>
-  <p class="muted">Rodízio semanal (segunda a domingo), com um grupo por semana. O grupo da semana limpa as autoclaves — com uma reserva do tipo <span class="pill limp">Limpeza</span> na agenda — e enche as bombonas com água destilada usando o destilador. Ao terminar, qualquer pessoa do grupo registra aqui.</p>
+  <p class="muted">Rodízio semanal (segunda a domingo), com um grupo por semana. O grupo da semana limpa as autoclaves — com uma reserva do tipo <span class="pill limp">Limpeza</span> na agenda — e enche as bombonas com água destilada usando o destilador. Ao terminar, qualquer pessoa do grupo registra aqui. Para trocar de semana, combine com o colega e peça ao responsável da Sala de Esterilização.</p>
   <div id="escalaTopo"></div>
 
   <h3>Próximas semanas</h3>
   <div class="card scroll"><table id="tSemanas"></table></div>
-
-  <h3>Trocar de semana</h3>
-  <div class="card">
-    <p class="muted" style="margin-top:0">Troca pontual entre duas pessoas: quem está na semana 1 vai para a semana 2 e vice-versa. O resto do rodízio continua igual. Combine antes com o colega; só um dos dois registra.</p>
-    <form id="fTroca" class="grid">
-      <label>Semana 1<select name="semanaA" required></select></label>
-      <label>Quem sai da semana 1<select name="usuarioA" required></select></label>
-      <label>Semana 2<select name="semanaB" required></select></label>
-      <label>Quem sai da semana 2<select name="usuarioB" required></select></label>
-      <label>Seu usuário (um dos dois)<input name="usuario" list="dlEscala" autocomplete="off" autocapitalize="none" required></label>
-      <label>Seu código<input name="codigo" type="password" inputmode="numeric" pattern="[0-9]{6}" maxlength="6" autocomplete="off" placeholder="6 números" required></label>
-      <label class="full">Observação<input name="obs"></label>
-      <p class="full muted" id="trocaPrev" style="margin:0"></p>
-      <div class="full"><button class="btn" type="submit">Registrar troca</button><div class="msg" aria-live="polite"></div></div>
-    </form>
-    <div id="listaTrocas"></div>
-  </div>
 
   <h3>Histórico</h3>
   <div class="row no-print">
@@ -245,9 +228,28 @@ dialog dd{margin:0}
   </div>
   <div class="card scroll"><table id="tReg"></table></div>
 
-  <h3>Ordem do rodízio</h3>
+  <h3>Área do responsável da Sala de Esterilização</h3>
+  <p class="muted">Ordem do rodízio e trocas de semana: só com a senha da Sala de Esterilização. Quem precisar trocar de semana combina com o colega e pede ao responsável.</p>
   <div data-pin></div>
-  <div id="escalaCfg"></div>
+  <div id="escalaResp" hidden>
+  <h3>Trocar de semana</h3>
+    <div class="card">
+      <p class="muted" style="margin-top:0">Troca pontual entre duas pessoas: quem está na semana 1 vai para a semana 2 e vice-versa. O resto do rodízio continua igual.</p>
+      <form id="fTroca" class="grid">
+        <label>Semana 1<select name="semanaA" required></select></label>
+        <label>Quem sai da semana 1<select name="usuarioA" required></select></label>
+        <label>Semana 2<select name="semanaB" required></select></label>
+        <label>Quem sai da semana 2<select name="usuarioB" required></select></label>
+        <label class="full">Observação<input name="obs"></label>
+        <p class="full muted" id="trocaPrev" style="margin:0"></p>
+        <div class="full"><button class="btn" type="submit">Registrar troca</button><div class="msg" aria-live="polite"></div></div>
+      </form>
+      <div id="listaTrocas"></div>
+    </div>
+
+    <h3>Ordem do rodízio</h3>
+    <div id="escalaCfg"></div>
+  </div>
 </section>
 
 <!-- ============ USUÁRIOS ============ -->
@@ -258,7 +260,7 @@ dialog dd{margin:0}
 
   <h3 id="codigo">Meu código pessoal</h3>
   <div class="card">
-    <p class="muted" style="margin-top:0">O código de 6 números é pedido para reservar, cancelar, trocar semana da escala e registrar limpeza. Troque quando quiser, informando o código atual. Esqueceu? Peça um código provisório ao responsável da sua sala. Depois de 5 tentativas erradas, o usuário fica bloqueado por 15 minutos.</p>
+    <p class="muted" style="margin-top:0">O código de 6 números é pedido para reservar, cancelar e registrar limpeza. Troque quando quiser, informando o código atual. Esqueceu? Peça um código provisório ao responsável da sua sala. Depois de 5 tentativas erradas, o usuário fica bloqueado por 15 minutos.</p>
     <form id="fCod" class="grid">
       <label>Seu usuário<input name="usuario" list="dlUsuarios" autocomplete="off" autocapitalize="none" required></label>
       <label>Código atual<input name="atual" type="password" inputmode="numeric" maxlength="6" autocomplete="current-password" required></label>
@@ -780,6 +782,7 @@ function renderEscala(){
   f.semanaA.innerHTML = `<option value="">Escolha</option>` + opts.join(""); f.semanaB.innerHTML = f.semanaA.innerHTML;
   f.semanaA.value = a; f.semanaB.value = b; opcoesTroca();
   const podeEsc = ESCOPO && (ESCOPO.admin || ESCOPO.sala === D.salaEscala);
+  $("#escalaResp").hidden = !podeEsc;
   const tr = D.trocas.filter(t => t.semanaA >= somarDias(w0, -28) || t.semanaB >= somarDias(w0, -28));
   $("#listaTrocas").innerHTML = tr.length ? `<h4 style="margin:16px 0 6px">Trocas registradas</h4><table><tr><th>Troca</th><th>Registrada por</th><th>Observação</th>${podeEsc ? "<th></th>" : ""}</tr>` +
     tr.map(t => `<tr><td><b>${esc(t.usuarioA)}</b> vai de ${fmtSemana(t.semanaA)} para ${fmtSemana(t.semanaB)}<br><b>${esc(t.usuarioB)}</b> vai de ${fmtSemana(t.semanaB)} para ${fmtSemana(t.semanaA)}</td><td>${esc(t.registradoPor)} <span class="muted">${fmtCriado(t.criadoEm)}</span></td><td>${esc(t.obs)}</td>${podeEsc ? `<td><button class="btn sec" type="button" data-destroca="${esc(t.id)}">Desfazer</button></td>` : ""}</tr>`).join("") + `</table>` : "";
@@ -809,14 +812,13 @@ function previaTroca(){
 $("#fTroca").addEventListener("change", ev => { if (ev.target.name === "semanaA" || ev.target.name === "semanaB") opcoesTroca(); else previaTroca(); });
 $("#fTroca").addEventListener("submit", async ev => {
   ev.preventDefault(); const f = ev.target, b = $("button[type=submit]", f);
-  const dados = Object.fromEntries(new FormData(f)); dados.usuario = dados.usuario.trim().toLowerCase();
+  const dados = Object.fromEntries(new FormData(f));
   if (!dados.semanaA || !dados.semanaB || dados.semanaA === dados.semanaB){ msg(f, "Escolha duas semanas diferentes.", false); return; }
   if (!dados.usuarioA || !dados.usuarioB){ msg(f, "Escolha quem sai de cada semana.", false); return; }
   if (dados.usuarioA === dados.usuarioB){ msg(f, "Escolha duas pessoas diferentes.", false); return; }
   if (grupoSemana(dados.semanaA).includes(dados.usuarioB) || grupoSemana(dados.semanaB).includes(dados.usuarioA)){ msg(f, "Essa troca deixaria a mesma pessoa duas vezes na mesma semana.", false); return; }
-  if (![dados.usuarioA, dados.usuarioB].includes(dados.usuario)){ msg(f, "Só uma das duas pessoas da troca pode registrá-la.", false); return; }
   b.disabled = true;
-  try { await enviarComCodigo({action:"trocar", ...dados}); f.reset(); await carregar(); msg(f, "Troca registrada.", true); }
+  try { await store.send({action:"trocar", ...dados}); f.reset(); await carregar(); msg(f, "Troca registrada.", true); }
   catch(e){ msg(f, "Erro: " + e.message, false); }
   b.disabled = false;
 });
@@ -1073,7 +1075,8 @@ const demo = {
       return null;
     };
     const quem = b.usuario || (b.dados && b.dados.usuario);
-    if (["reservar","registrar","trocar"].includes(b.action) || (b.action === "cancelar" && !ESCOPO)){ const e = conf(quem, b.codigo); if (e) return e; }
+    if (["trocar","salvarEscala","cancelarTroca","excluirRegistro","marcarEscala"].includes(b.action) && !(ESCOPO && (ESCOPO.admin || ESCOPO.sala === "EST"))) return {ok:false, erro:"Só o responsável da Sala de Esterilização."};
+    if (["reservar","registrar"].includes(b.action) || (b.action === "cancelar" && !ESCOPO)){ const e = conf(quem, b.codigo); if (e) return e; }
     if (b.action === "trocarCodigo"){ const e = conf(b.usuario, b.atual, true); if (e) return e; const u = s.usuarios.find(x => x.usuario === b.usuario); u.codigoDemo = b.novo; u.prov = ""; return fim(); }
     if (b.action === "gerarCodigo"){ const u = s.usuarios.find(x => x.id === b.id), cd = gerar(); u.codigoDemo = cd; u.prov = "sim"; return fim({ok:true, usuario:u.usuario, codigo:cd}); }
     if (b.action === "reservar"){
@@ -1097,7 +1100,7 @@ const demo = {
     if (b.action === "marcarEscala"){ s.usuarios.find(u => u.id === b.id).escala = b.escala; return fim(); }
     if (b.action === "excluirUsuario"){ s.usuarios = s.usuarios.filter(u => u.id !== b.id); return fim(); }
     if (b.action === "salvarEscala"){ s.escala = {ordem:b.ordem, inicio:b.inicio, tamanho:b.tamanho}; return fim(); }
-    if (b.action === "trocar"){ s.trocas.push({id:id(), criadoEm:c, semanaA:b.semanaA, usuarioA:b.usuarioA, semanaB:b.semanaB, usuarioB:b.usuarioB, registradoPor:b.usuario, obs:b.obs || "", status:"Ativa", canceladoPor:""}); return fim(); }
+    if (b.action === "trocar"){ s.trocas.push({id:id(), criadoEm:c, semanaA:b.semanaA, usuarioA:b.usuarioA, semanaB:b.semanaB, usuarioB:b.usuarioB, registradoPor: ESCOPO && !ESCOPO.admin ? "responsável " + ESCOPO.sala : "responsável geral", obs:b.obs || "", status:"Ativa", canceladoPor:""}); return fim(); }
     if (b.action === "cancelarTroca"){ s.trocas.find(t => t.id === b.id).status = "Cancelada"; return fim(); }
     if (b.action === "registrar"){
       if (b.data > hoje()) return {ok:false, erro:"A data não pode ser futura."};
