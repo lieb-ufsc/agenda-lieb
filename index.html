@@ -267,7 +267,27 @@ dialog dd{margin:0}
 <section id="usuarios" role="tabpanel" hidden>
   <h2>Usuários do LIEB</h2>
   <p class="muted">Cadastro único, usado por esta agenda e pelo site da Sala de Biorreatores. Cada pessoa tem um <b>usuário</b> único, as salas a que tem acesso e os treinamentos feitos. O responsável de cada sala cadastra as pessoas da sua sala e marca os treinamentos delas.</p>
+  <details class="ajuda no-print" id="pedirBox">
+    <summary>Ainda não tem cadastro? Peça aqui</summary>
+    <p class="muted" style="margin-top:0">Preencha seus dados. O responsável da sala confere, marca os treinamentos que você já fez e entrega a você o código pessoal provisório.</p>
+    <form id="fPedido" class="grid" style="margin-bottom:12px">
+      <label>Nome completo<input name="nome" required></label>
+      <label>Vínculo<select name="vinculo"><option>IC</option><option>Mestrado</option><option>Doutorado</option><option>Pós-doutorado</option><option>Técnico</option><option>Professor</option><option>Visitante</option><option>Outro</option></select></label>
+      <label>Curso<input name="curso" list="dlCursos" placeholder="Ex.: Engenharia de Alimentos"></label>
+      <label>Data de nascimento<input type="date" name="nascimento" data-maxhoje></label>
+      <label>Orientador / responsável<input name="orientador"></label>
+      <label>E-mail<input type="email" name="email" required></label>
+      <label>Telefone<input type="tel" name="telefone"></label>
+      <label class="full">Projeto<input name="projeto"></label>
+      <fieldset class="full"><legend>Salas a que precisa de acesso</legend><div class="chks" id="chkPedSalas"></div></fieldset>
+      <label>Contato de emergência (nome e telefone)<input name="emergencia" placeholder="Ex.: Maria (mãe) — 48 99999-0000"></label>
+      <label>Tipo sanguíneo<select name="tipoSanguineo"><option value="">Não informado</option><option>A+</option><option>A−</option><option>B+</option><option>B−</option><option>AB+</option><option>AB−</option><option>O+</option><option>O−</option></select></label>
+      <label class="full">Treinamentos que já fez e observações<input name="obs" placeholder="Ex.: fiz o treinamento de autoclave com a técnica em 2025"></label>
+      <div class="full"><button class="btn" type="submit">Enviar pedido</button><div class="msg" aria-live="polite"></div></div>
+    </form>
+  </details>
   <div data-pin></div>
+  <div id="pedidosBox"></div>
 
   <h3 id="codigo">Meu código pessoal</h3>
   <div class="card">
@@ -376,7 +396,7 @@ function msg(form, texto, ok){ const m = $(".msg", form); m.textContent = texto;
 function mostrarErro(t){ const b = $("#erroGeral"); b.textContent = t; b.hidden = !t; }
 
 /* ===================== DADOS ===================== */
-let D = {equipamentos:[], treinamentos:[], tarefas:[], salaEscala:"EST", salas:[], usuarios:[], reservas:[], trocas:[], registros:[], escala:{ordem:[], inicio:"", tamanho:3}, historico:[]};
+let D = {equipamentos:[], treinamentos:[], tarefas:[], salaEscala:"EST", salas:[], usuarios:[], reservas:[], trocas:[], registros:[], escala:{ordem:[], inicio:"", tamanho:3}, historico:[], pedidos:[]};
 let ESCOPO = null, PIN = "";
 const DEMO = !API_URL;
 const TODAS = "AUTOS";
@@ -895,6 +915,7 @@ document.addEventListener("change", ev => {
 /* ===================== USUÁRIOS E SALAS ===================== */
 const podeEditar = u => ESCOPO && (ESCOPO.admin || listar(u.salas).includes(ESCOPO.sala));
 function renderUsuarios(){
+  $$("[data-maxhoje]").forEach(i => i.max = hoje());
   $("#tSalas").innerHTML = `<tr><th>Sala</th><th>Responsável</th><th>Contato</th></tr>` +
     (D.salas.map(s => `<tr><td><b>${esc(s.nome)}</b> <span class="muted">${esc(s.id)}</span></td><td>${s.responsavel ? pessoa(s.responsavel) : `<span class="muted">a definir</span>`}</td><td>${esc(s.contato)}</td></tr>`).join("") || `<tr><td colspan="3" class="muted">Nenhuma sala cadastrada.</td></tr>`) ;
   const fs = $("#fltSalaUsu"), fsv = fs.value;
@@ -918,9 +939,13 @@ function renderUsuarios(){
   $("#dlCursos").innerHTML = [...new Set(D.usuarios.map(u => u.curso).filter(Boolean))].sort().map(c => `<option value="${esc(c)}">`).join("");
   $("#dlEscala").innerHTML = D.usuarios.filter(u => u.escala === "sim" && ativo(u)).map(u => `<option value="${esc(u.usuario)}">${esc(u.nome)}</option>`).join("");
 
+  // Pedido de cadastro (público)
+  const ps = $$("input[name=psalas]:checked").map(c => c.value);
+  $("#chkPedSalas").innerHTML = D.salas.map(x => `<label class="chk"><input type="checkbox" name="psalas" value="${esc(x.id)}"${ps.includes(x.id) ? " checked" : ""}>${esc(x.nome)}</label>`).join("");
+  renderPedidos();
+
   // Formulário
   $("#usuEdit").hidden = !ESCOPO;
-  $$("[data-maxhoje]").forEach(i => i.max = hoje());
   if (!ESCOPO) return;
   const f = $("#fUsu"), marcadas = $$("input[name=salas]:checked", f).map(c => c.value), treinos = $$("input[name=trein]:checked", f).map(c => c.value);
   $("#chkSalas").innerHTML = D.salas.map(s => { const pode = ESCOPO.admin || s.id === ESCOPO.sala;
@@ -933,6 +958,47 @@ function renderUsuarios(){
 ["buscaUsu"].forEach(id => $("#" + id).addEventListener("input", renderUsuarios));
 ["fltSalaUsu","fltAtivoUsu"].forEach(id => $("#" + id).addEventListener("change", renderUsuarios));
 
+function renderPedidos(){
+  const pend = (D.pedidos || []).filter(p => p.status === "Pendente").sort((a,b) => String(a.criadoEm).localeCompare(String(b.criadoEm)));
+  const bt = $('nav button[data-tab="usuarios"]');
+  bt.textContent = "Usuários e salas" + (ESCOPO && pend.length ? ` (${pend.length})` : "");
+  if (!ESCOPO || !pend.length){ $("#pedidosBox").innerHTML = ""; return; }
+  $("#pedidosBox").innerHTML = `<h3>Pedidos de cadastro <span class="pill warn">${pend.length} pendente${pend.length > 1 ? "s" : ""}</span></h3>
+    <p class="muted">Aprovar abre o formulário já preenchido: confira, marque os treinamentos e salve. ${ESCOPO.admin ? "" : "Você só dá acesso à sua sala; se a pessoa pediu outras salas, o responsável de cada uma acrescenta depois."}</p>
+    <div class="card scroll"><table><tr><th>Pedido em</th><th>Nome</th><th>Vínculo / curso</th><th>Salas pedidas</th><th>Orientador / projeto</th><th>Contato</th><th>Observações</th><th></th></tr>` +
+    pend.map(p => `<tr><td>${fmtCriado(p.criadoEm)}</td><td><b>${esc(p.nome)}</b></td><td>${esc(p.vinculo)}${p.curso ? `<br><span class="muted">${esc(p.curso)}</span>` : ""}</td><td>${listar(p.salas).map(esc).join(", ")}</td>` +
+      `<td>${esc(p.orientador)}${p.projeto ? `<br><span class="muted">${esc(p.projeto)}</span>` : ""}</td><td>${esc(p.email)}${p.telefone ? "<br>" + esc(p.telefone) : ""}</td><td>${esc(p.obs)}</td>` +
+      `<td style="white-space:nowrap"><button class="btn" type="button" data-paprova="${esc(p.id)}">Aprovar</button> <button class="btn sec" type="button" data-precusa="${esc(p.id)}">Recusar</button></td></tr>`).join("") + `</table></div>`;
+}
+$("#pedidosBox").addEventListener("click", async ev => {
+  const ap = ev.target.closest("[data-paprova]"), rc = ev.target.closest("[data-precusa]");
+  if (ap){
+    const p = D.pedidos.find(x => x.id === ap.dataset.paprova), f = $("#fUsu");
+    f.reset(); await new Promise(r => setTimeout(r, 0));
+    ["nome","vinculo","curso","nascimento","orientador","projeto","email","telefone","emergencia","tipoSanguineo"].forEach(k => f[k].value = p[k] || "");
+    if (!f.vinculo.value) f.vinculo.value = "IC";
+    f.usuario.value = gerarUsuario(p.nome, ""); delete f.usuario.dataset.manual;
+    $$("input[name=salas]", f).forEach(c => c.checked = !c.disabled && listar(p.salas).includes(c.value));
+    f.dataset.pedido = p.id;
+    msg(f, `Cadastrando a partir do pedido de ${p.nome}. Observações: ${p.obs || "nenhuma"}. Marque os treinamentos e salve.`, true);
+    f.scrollIntoView({behavior:"smooth"});
+  }
+  if (rc){
+    const p = D.pedidos.find(x => x.id === rc.dataset.precusa);
+    if (!confirm(`Recusar o pedido de cadastro de ${p.nome}?`)) return;
+    try { await store.send({action:"recusarPedido", id:p.id}); await carregar(); } catch(e){ alert("Erro: " + e.message); }
+  }
+});
+$("#fPedido").addEventListener("submit", async ev => {
+  ev.preventDefault(); const f = ev.target, b = $("button[type=submit]", f);
+  const dados = Object.fromEntries([...new FormData(f)].filter(([k]) => k !== "psalas"));
+  dados.salas = $$("input[name=psalas]:checked", f).map(c => c.value).join("; ");
+  if (!dados.salas) return msg(f, "Escolha pelo menos uma sala.", false);
+  b.disabled = true;
+  try { await store.send({action:"pedirCadastro", dados}); f.reset(); msg(f, "Pedido enviado. O responsável da sala vai conferir e entregar a você o código pessoal.", true); }
+  catch(e){ msg(f, "Erro: " + e.message, false); }
+  b.disabled = false;
+});
 function semAcento(t){ return String(t).normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase().replace(/[^a-z0-9 ]/g, " "); }
 function gerarUsuario(nome, idAtual){
   const partes = semAcento(nome).split(/\s+/).filter(p => p && !["da","de","do","das","dos","e"].includes(p));
@@ -947,7 +1013,7 @@ function gerarUsuario(nome, idAtual){
   const f = $("#fUsu");
   f.nome.addEventListener("input", () => { if (!f.usuario.dataset.manual) f.usuario.value = gerarUsuario(f.nome.value, f.id.value); });
   f.usuario.addEventListener("input", () => { f.usuario.dataset.manual = "1"; });
-  f.addEventListener("reset", () => setTimeout(() => { f.id.value = ""; f.usuario.readOnly = false; delete f.usuario.dataset.manual; renderUsuarios(); }));
+  f.addEventListener("reset", () => setTimeout(() => { f.id.value = ""; f.usuario.readOnly = false; delete f.usuario.dataset.manual; delete f.dataset.pedido; renderUsuarios(); }));
   f.addEventListener("submit", async ev => {
     ev.preventDefault(); const b = $("button[type=submit]", f);
     const fd = new FormData(f);
@@ -967,7 +1033,7 @@ function gerarUsuario(nome, idAtual){
     }
     b.disabled = true;
     try {
-      const j = await store.send({action:"salvarUsuario", dados}); f.reset(); await carregar();
+      const j = await store.send({action:"salvarUsuario", dados, pedidoId: f.dataset.pedido || ""}); f.reset(); await carregar();
       const quem = j.usuario || dados.usuario;
       let t = `${quem} salvo.`;
       if (j.reservasEncerradas) t += ` ${j.reservasEncerradas} reserva${j.reservasEncerradas > 1 ? "s" : ""} cancelada${j.reservasEncerradas > 1 ? "s ou encerradas" : " ou encerrada"}.`;
@@ -1071,7 +1137,7 @@ function renderTudo(){
 /* ===================== MODO DEMONSTRAÇÃO ===================== */
 // Só roda com API_URL vazio. Imita o servidor de forma simplificada, com dados de exemplo.
 const demo = {
-  chave: "agenda_lieb_demo_v4",
+  chave: "agenda_lieb_demo_v5",
   ler(){
     let s = null; try { s = JSON.parse(localStorage.getItem(this.chave)); } catch(e){}
     if (!s){ s = this.exemplo(); this.gravar(s); }
@@ -1107,7 +1173,8 @@ const demo = {
       ],
       trocas:[{id:id(), criadoEm:c, semanaA:somarDias(w,14), usuarioA:"diego.f", semanaB:somarDias(w,21), usuarioB:"gabi.t", registradoPor:"diego.f", obs:"Congresso", status:"Ativa", canceladoPor:""}],
       registros:[{id:id(), criadoEm:c, semana:somarDias(w,-7), tarefa:"Limpeza feita", data:somarDias(w,-5), usuario:"eva.l", obs:""},{id:id(), criadoEm:c, semana:somarDias(w,-7), tarefa:"Bombonas de água destilada cheias", data:somarDias(w,-4), usuario:"eva.l", obs:""}],
-      escala:{ordem:["carla.r","diego.f","eva.l","fabio.g","gabi.t","hugo.n"], inicio:w, tamanho:3}
+      escala:{ordem:["carla.r","diego.f","eva.l","fabio.g","gabi.t","hugo.n"], inicio:w, tamanho:3},
+      pedidos:[{id:id(), criadoEm:c, status:"Pendente", nome:"Júlia Andrade Ramos", vinculo:"IC", curso:"Engenharia de Alimentos", nascimento:"2004-05-12", orientador:"Prof. Exemplo", projeto:"Projeto de exemplo", email:"julia@exemplo.br", telefone:"48 99999-0000", salas:"REA; EST", emergencia:"", tipoSanguineo:"", obs:"Fiz o treinamento de shakers", resolvidoPor:"", resolvidoEm:"", usuario:""}]
     };
   },
   EQUIP: [
@@ -1126,7 +1193,8 @@ const demo = {
       treinamentos:["Reator","Biorreator","Shakers","Autoclaves (Sala de Esterilização)","Fluxo laminar","Centrífugas","Micropipetas","Balança analítica (sala ANA)","pHmetro","Microscópio","Destilador (Sala de Esterilização)"],
       tarefas:["Limpeza feita","Bombonas de água destilada cheias"], salaEscala:"EST",
       salas:s.salas, usuarios: s.usuarios.map(u => { const c = {...u, codigo: !u.codigoDemo ? "" : u.prov === "sim" ? "provisorio" : "definido"}; delete c.codigoDemo; delete c.prov; if (!ESCOPO) ["email","telefone","emergencia","tipoSanguineo","nascimento"].forEach(k => delete c[k]); return c; }),
-      reservas:s.reservas, trocas:s.trocas.filter(t => t.status !== "Cancelada"), registros:s.registros, escala:s.escala, historico: ESCOPO ? (s.historico || []) : []}));
+      reservas:s.reservas, trocas:s.trocas.filter(t => t.status !== "Cancelada"), registros:s.registros, escala:s.escala, historico: ESCOPO ? (s.historico || []) : [],
+      pedidos: ESCOPO ? (s.pedidos || []).filter(p => ESCOPO.admin || listar(p.salas).includes(ESCOPO.sala)) : []}));
   },
   entrar(pin){ return pin === "1234" ? {ok:true, admin:true, sala:""} : pin === "2222" ? {ok:true, admin:false, sala:"EST"} : pin === "3333" ? {ok:true, admin:false, sala:"REA"} : {ok:false}; },
   send(b){
@@ -1166,8 +1234,11 @@ const demo = {
       const encerrar = (usuario, f) => { const lim = somarDias(f, 1) + "T00:00"; s.reservas.forEach(r => { if (r.usuario !== usuario || r.status === "Cancelada" || r.fim <= lim) return; if (r.inicio >= lim){ r.status = "Cancelada"; r.canceladoPor = "fim do acesso (" + por + ")"; } else { r.fim = lim; r.canceladoPor = "encerrada no fim do acesso (" + por + ")"; } n++; }); };
       if (i >= 0){ const antes = s.usuarios[i]; s.usuarios[i] = {...antes, ...d}; hist(antes.usuario, antes, s.usuarios[i], false); if (d.fim && d.fim !== antes.fim) encerrar(antes.usuario, d.fim); return fim({ok:true, usuario:antes.usuario, reservasEncerradas:n}); }
       const cd = gerar(); s.usuarios.push({...d, id:id(), criadoEm:c, codigoDemo:cd, prov:"sim"}); hist(d.usuario, {}, d, true);
+      if (b.pedidoId){ const pd = (s.pedidos || []).find(x => x.id === b.pedidoId); if (pd) Object.assign(pd, {status:"Aprovado", resolvidoPor:por, resolvidoEm:c, usuario:d.usuario}); }
       return fim({ok:true, usuario:d.usuario, codigo:cd});
     }
+    if (b.action === "pedirCadastro"){ s.pedidos = s.pedidos || []; s.pedidos.push({...b.dados, id:id(), criadoEm:c, status:"Pendente", resolvidoPor:"", resolvidoEm:"", usuario:""}); return fim(); }
+    if (b.action === "recusarPedido"){ Object.assign(s.pedidos.find(p => p.id === b.id), {status:"Recusado", resolvidoPor:por, resolvidoEm:c}); return fim(); }
     if (b.action === "marcarEscala"){ const u = s.usuarios.find(u => u.id === b.id), antes = {...u}; u.escala = b.escala; hist(u.usuario, antes, u, false); return fim(); }
     if (b.action === "excluirUsuario"){ s.usuarios = s.usuarios.filter(u => u.id !== b.id); return fim(); }
     if (b.action === "salvarEscala"){ s.escala = {ordem:b.ordem, inicio:b.inicio, tamanho:b.tamanho}; return fim(); }
